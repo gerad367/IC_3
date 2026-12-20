@@ -3,7 +3,7 @@
 #include <Arduino_PMIC.h>
 
 #define LOG
-#define PAIR_REQ_TIMEOUT_MS 500
+#define PAIR_TIMEOUT_MS 1000
 
 const uint8_t localAddress = 0xCF;
 uint8_t remoteAddress = 0x33;
@@ -11,9 +11,9 @@ uint8_t remoteAddress = 0x33;
 volatile bool txDoneFlag = true;
 volatile bool transmitting = false;
 
-volatile bool paired = false;
 volatile bool received_pair_req_flag = false;
 volatile bool received_pair_ack_flag = false;
+volatile bool paired = false;
 volatile bool isMaster = true;
 
 typedef struct {
@@ -66,11 +66,12 @@ void loop ()
 {
   while (!paired)
   {
+    LoRa.onReceive(receive_pair_request);
     LoRa.receive();
     // Escuchar solicitud de conexión
     // Esperar tiempo aleatorio
     // Enviar solicitud de conexión
-    pair_request();
+    pair();
   }
 }
 
@@ -96,27 +97,54 @@ void sendMessage(uint8_t dest, uint8_t* payload, uint8_t payloadLength)
   min_wait_time = millis_ellapsed(txStart_ts) * 100;
 }
 
-int pair_request ()
+int pair ()
 {
   serialLog("Sending pair request.");
   static uint8_t* message = "pair-req"
   sendMessage((uint8_t) 0xFF, message, 8);
   LoRa.onReceive(receive_pair_ack);
+  unsigned long ts = millis();
+  received_pair_ack_flag = false;
+  LoRa.receive();
+
+  while (millis_ellapsed(ts) < PAIR_TIMEOUT_MS) {
+    if (received_pair_ack_flag) break;
+    delay(10);
+  }
+  if (!received_pair_ack_flag)
+
+timeout:
+  return -1;
 }
 
 void receive_pair_ack (int packetSize)
 {
   if (packetSize == 0) return;
   serialLog("Received pair acknowledge.");
+  if (LoRa.read() != localAddress) goto not_ack;
   byte peer_addr = LoRa.read();
+  if (LoRa.read() != 'a') goto not_ack;
+  if (LoRa.read() != 'c') goto not_ack;
+  if (LoRa.read() != 'k') goto not_ack;
+  received_pair_ack_flag = true;
+  return;
+
+not_ack:
+  // Clear LoRa buffer
+  while (LoRa.available()) LoRa.read();
 }
 
 void receive_pair_request (int packetSize)
 {
   if (packetSize == 0) return;
   serialLog("Received pair request.");
+  // Pair request always by "broadcast"
+  if (LoRa.read() != 0xFF) return;
+  return;
 
-  // send pair acknowledge
+pair_req_error:
+  // Clear LoRa buffer
+  while (LoRa.available()) LoRa.read();
 }
 
 unsigned long millis_ellapsed (unsigned long ts)
