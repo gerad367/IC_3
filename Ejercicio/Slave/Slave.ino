@@ -167,6 +167,7 @@ not_ack:
 
 void onReceive (int packetSize)
 {
+  uint8_t payloadLength;
   char buffer[16];
   for (int i = 0; i < 16; i++) buffer[i] = 0;
   String str;
@@ -174,16 +175,16 @@ void onReceive (int packetSize)
   if (packetSize == 0) return;
   if (LoRa.read() != localAddress) goto error;
   if (LoRa.read() != remoteAddress) goto error;
-  if (LoRa.read() != remoteAddress) goto error;
   payloadLength = LoRa.read();
   if (payloadLength >= 16) goto error;
   for (int i = 0; i < payloadLength; i++) buffer[i] = LoRa.read();
   str = String(buffer);
-  serialLog(str);
+  SerialUSB.println(str);
   return;
 
 error:
   serialLog("Receive error.");
+  while (LoRa.available()) LoRa.read();
 }
 
 unsigned long millis_ellapsed (unsigned long ts)
