@@ -117,7 +117,7 @@ void sendMessage(uint8_t* payload, uint8_t payloadLength)
   LoRa.endPacket();
 
   last_send_ts = millis();
-  min_wait_time = millis_ellapsed(txStart_ts) * 100;
+  min_wait_time = millis_ellapsed(txStart_ts) * 10;
 }
 
 void receive_pair_request (int packetSize)
