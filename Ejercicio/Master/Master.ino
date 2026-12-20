@@ -3,7 +3,7 @@
 #include <Arduino_PMIC.h>
 
 #define LOG
-#define PAIR_TIMEOUT_MS 1000
+#define PAIR_TIMEOUT_MS 60000
 
 const uint8_t localAddress = 0xCF;
 const uint8_t remoteAddress = 0x33;
@@ -70,19 +70,20 @@ void loop ()
   // Paired
   while (true)
   {
-    // Main loop
+    serialLog("holaa");
+    delay(10);
   }
 }
 
 void sendMessage(uint8_t* payload, uint8_t payloadLength) 
 {
+  serialLog("sending message");
   static unsigned long min_wait_time = 0;
   static unsigned long last_send_ts = 0;
   static unsigned long txStart_ts = 0;
 
   // Espera para respetar el duty-cycle del 1%
   while(millis_ellapsed(last_send_ts) < min_wait_time);
-  txStart_ts = millis();
   while(!LoRa.beginPacket()) {
     delay(10);
   }
@@ -90,10 +91,13 @@ void sendMessage(uint8_t* payload, uint8_t payloadLength)
   LoRa.write(localAddress);
   LoRa.write(payloadLength);
   LoRa.write(payload, (size_t)payloadLength);
+  txStart_ts = millis();
   LoRa.endPacket();
 
   last_send_ts = millis();
-  min_wait_time = millis_ellapsed(txStart_ts) * 100;
+  min_wait_time = millis_ellapsed(txStart_ts) * 10;
+  serialLog("Message sent");
+  SerialUSB.println(min_wait_time);
 }
 
 void pair ()
@@ -109,7 +113,7 @@ void pair ()
   // Wait for pair acknowledge until timeout
   while (millis_ellapsed(ts) < PAIR_TIMEOUT_MS) {
     if (received_pair_ack_flag) break;
-    delay(10);
+    delay(50);
   }
   if (!received_pair_ack_flag) goto timeout;
 
@@ -117,6 +121,7 @@ void pair ()
   sendMessage((uint8_t*) "ack", 3);
   serialLog("LoRa device paired.");
   paired = true;
+  return;
 
 timeout:
   serialLog("Pair request timeout.");
