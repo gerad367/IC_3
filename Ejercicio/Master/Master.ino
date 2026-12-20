@@ -75,7 +75,7 @@ void loop ()
   {
     // Send pings and wait
     newConf = false;
-    while(!ping())
+    while(ping())
     {
       serialLog("Retrying ping.");
     }
@@ -189,6 +189,7 @@ int ping ()
 
   if (rssi < -90 && thisNodeConf.txPower < 10) {
     thisNodeConf.txPower += 1;
+    newConf = true;
   }
   return 0;
 }
