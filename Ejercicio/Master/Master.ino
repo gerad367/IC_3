@@ -3,7 +3,7 @@
 #include <Arduino_PMIC.h>
 
 #define LOG
-#define PAIR_TIMEOUT_MS 60000
+#define TIMEOUT_MS 60000
 
 const uint8_t localAddress = 0xCF;
 const uint8_t remoteAddress = 0x33;
@@ -54,8 +54,6 @@ void setup ()
   LoRa.setTxPower(thisNodeConf.txPower, PA_OUTPUT_PA_BOOST_PIN);
   LoRa.setSyncWord(0x12);
   LoRa.setPreambleLength(8);
-  LoRa.onReceive(receive_pair_ack);
-  //LoRa.onTxDone(TxFinished);
 
   serialLog("LoRa init succeeded.\n");
 }
@@ -70,8 +68,9 @@ void loop ()
   // Paired
   while (true)
   {
-    serialLog("holaa");
-    delay(10);
+    // Send pings and wait
+    ping();
+    delay(10000);
   }
 }
 
@@ -105,17 +104,7 @@ void pair ()
   serialLog("Sending pair request.");
   sendMessage((uint8_t*) "pair-req", 8);
 
-  LoRa.onReceive(receive_pair_ack);
-  unsigned long ts = millis();
-  received_pair_ack_flag = false;
-  LoRa.receive();
-
-  // Wait for pair acknowledge until timeout
-  while (millis_ellapsed(ts) < PAIR_TIMEOUT_MS) {
-    if (received_pair_ack_flag) break;
-    delay(50);
-  }
-  if (!received_pair_ack_flag) goto timeout;
+  if (check_ack() == -1) goto timeout;
 
   // Send final ack
   sendMessage((uint8_t*) "ack", 3);
@@ -127,7 +116,24 @@ timeout:
   serialLog("Pair request timeout.");
 }
 
-void receive_pair_ack (int packetSize)
+int check_ack ()
+{
+  LoRa.onReceive(receive_ack);
+  unsigned long ts = millis();
+  received_pair_ack_flag = false;
+  LoRa.receive();
+
+  // Wait for pair acknowledge until timeout
+  while (millis_ellapsed(ts) < TIMEOUT_MS) {
+    if (received_pair_ack_flag) break;
+    delay(50);
+  }
+  if (!received_pair_ack_flag) return -1;
+
+  return 1;
+}
+
+void receive_ack (int packetSize)
 {
   uint8_t payloadLength;
   if (packetSize == 0) return;
@@ -139,12 +145,22 @@ void receive_pair_ack (int packetSize)
   if (LoRa.read() != 'c') goto not_ack;
   if (LoRa.read() != 'k') goto not_ack;
   received_pair_ack_flag = true;
-  serialLog("Received pair acknowledge.");
+  serialLog("Received acknowledge.");
   return;
 
 not_ack:
   // Clear LoRa buffer
   while (LoRa.available()) LoRa.read();
+}
+
+void ping ()
+{
+  serialLog("Sending ping.");
+  sendMessage((uint8_t*) "ping", 4);
+
+  if (check_ack() == -1) {
+    serialLog("Timeout in ping");
+  }
 }
 
 unsigned long millis_ellapsed (unsigned long ts)

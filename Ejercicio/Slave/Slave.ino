@@ -3,7 +3,7 @@
 #include <Arduino_PMIC.h>
 
 #define LOG
-#define PAIR_TIMEOUT_MS 600000
+#define TIMEOUT_MS 600000
 
 const uint8_t localAddress = 0x33;
 const uint8_t remoteAddress = 0xCF;
@@ -79,7 +79,7 @@ void loop ()
     received_pair_ack_flag = false;
     LoRa.onReceive(receive_pair_ack);
     LoRa.receive();
-    while (millis_ellapsed(ts) < PAIR_TIMEOUT_MS) {
+    while (millis_ellapsed(ts) < TIMEOUT_MS) {
       if (received_pair_ack_flag) break;
       delay(10);
     }
@@ -159,6 +159,27 @@ void receive_pair_ack (int packetSize)
 not_ack:
   // Clear LoRa buffer
   while (LoRa.available()) LoRa.read();
+}
+
+void onReceive (int packetSize)
+{
+  char buffer[16];
+  for (int i = 0; i < 16; i++) buffer[i] = 0;
+  String str;
+
+  if (packetSize == 0) return;
+  if (LoRa.read() != localAddress) goto error;
+  if (LoRa.read() != remoteAddress) goto error;
+  if (LoRa.read() != remoteAddress) goto error;
+  payloadLength = LoRa.read();
+  if (payloadLength >= 16) goto error;
+  for (int i = 0; i < payloadLength; i++) buffer[i] = LoRa.read();
+  str = String(buffer);
+  serialLog(str);
+  return;
+
+error:
+  serialLog("Receive error.");
 }
 
 unsigned long millis_ellapsed (unsigned long ts)
