@@ -117,11 +117,12 @@ void sendMessage(uint8_t* payload, uint8_t payloadLength)
 
 void receive_pair_request (int packetSize)
 {
+  uint8_t payloadLength;
   static char* pair_req = "pair-req";
   if (packetSize == 0) return;
   if (LoRa.read() != localAddress) goto not_ack;
   if (LoRa.read() != remoteAddress) goto not_ack;
-  uint8_t payloadLength = LoRa.read();
+  payloadLength = LoRa.read();
   if (payloadLength != 8) goto not_ack;
   for (int i = 0; i < 8; i++) {
     if (LoRa.read() != pair_req[i]) goto not_ack;
@@ -137,10 +138,11 @@ not_ack:
 
 void receive_pair_ack (int packetSize)
 {
+  uint8_t payloadLength;
   if (packetSize == 0) return;
   if (LoRa.read() != localAddress) goto not_ack;
   if (LoRa.read() != remoteAddress) goto not_ack;
-  uint8_t payloadLength = LoRa.read();
+  payloadLength = LoRa.read();
   if (payloadLength != 3) goto not_ack;
   if (LoRa.read() != 'a') goto not_ack;
   if (LoRa.read() != 'c') goto not_ack;

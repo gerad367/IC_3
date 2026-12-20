@@ -124,10 +124,11 @@ timeout:
 
 void receive_pair_ack (int packetSize)
 {
+  uint8_t payloadLength;
   if (packetSize == 0) return;
   if (LoRa.read() != localAddress) goto not_ack;
   if (LoRa.read() != remoteAddress) goto not_ack;
-  uint8_t payloadLength = LoRa.read();
+  payloadLength = LoRa.read();
   if (payloadLength != 3) goto not_ack;
   if (LoRa.read() != 'a') goto not_ack;
   if (LoRa.read() != 'c') goto not_ack;
