@@ -14,6 +14,7 @@ volatile bool transmitting = false;
 volatile bool received_pair_req_flag = false;
 volatile bool received_pair_ack_flag = false;
 volatile bool received_ping = false;
+volatile bool received_conf = false;
 volatile bool paired = false;
 
 typedef struct {
@@ -28,8 +29,6 @@ double bandwidth_kHz[10] = {7.8E3, 10.4E3, 15.6E3, 20.8E3, 31.25E3,
 
 LoRaConfig_t thisNodeConf   = { 6, 10, 5, 2};
 LoRaConfig_t remoteNodeConf = { 0,  0, 0, 0};
-int remoteRSSI = 0;
-float remoteSNR = 0;
 
 void setup ()
 {
@@ -102,9 +101,15 @@ void loop ()
       received_ping = false;
       serialLog("sending ack");
       sendMessage((uint8_t*) "ack", 3);
-      LoRa.receive();
+    } else if (received_conf) {
+      received_conf = false;
+      serialLog("sending ack");
+      sendMessage((uint8_t*) "ack", 3);
+      // Setting up new config
+      setRemoteConf();
     }
 
+    LoRa.receive();
     delay(100);
 
   }
@@ -185,12 +190,22 @@ void onReceive (int packetSize)
   if (LoRa.read() != remoteAddress) goto error;
   payloadLength = LoRa.read();
   if (payloadLength >= 16) goto error;
-  for (int i = 0; i < payloadLength; i++) buffer[i] = LoRa.read();
+  for (int i = 0; i < 4; i++) buffer[i] = LoRa.read();
   str = String(buffer);
   if (str == "ping") {
     serialLog("Ping received.");
     received_ping = true;
     return;
+  } else if (str == "conf") {
+    serialLog("New config received");
+    received_conf = true;
+    buffer[0] = LoRa.read();
+    buffer[1] = LoRa.read();
+
+    remoteNodeConf.bandwidth_index = buffer[0] >> 4;
+    remoteNodeConf.spreadingFactor = 6 + ((buffer[0] & 0x0F) >> 1);
+    remoteNodeConf.codingRate = 5 + (buffer[1] >> 6);
+    remoteNodeConf.txPower = 2 + ((buffer[1] & 0x3F) >> 1);
   }
   SerialUSB.println(str);
   return;
@@ -198,6 +213,23 @@ void onReceive (int packetSize)
 error:
   serialLog("Receive error.");
   while (LoRa.available()) LoRa.read();
+}
+
+void setRemoteConf ()
+{
+  LoRa.setSignalBandwidth(long(bandwidth_kHz[remoteNodeConf.bandwidth_index]));
+  LoRa.setSpreadingFactor(remoteNodeConf.spreadingFactor);
+  LoRa.setCodingRate4(remoteNodeConf.codingRate);
+  LoRa.setTxPower(remoteNodeConf.txPower, PA_OUTPUT_PA_BOOST_PIN);
+
+  Serial.print("New config: BW: ");
+  Serial.print(bandwidth_kHz[remoteNodeConf.bandwidth_index]);
+  Serial.print(" kHz, SPF: ");
+  Serial.print(remoteNodeConf.spreadingFactor);
+  Serial.print(", CR: ");
+  Serial.print(remoteNodeConf.codingRate);
+  Serial.print(", TxPwr: ");
+  Serial.println(remoteNodeConf.txPower);
 }
 
 unsigned long millis_ellapsed (unsigned long ts)

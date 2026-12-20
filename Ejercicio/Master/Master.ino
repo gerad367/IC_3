@@ -14,6 +14,8 @@ volatile bool transmitting = false;
 volatile bool received_pair_ack_flag = false;
 volatile bool paired = false;
 
+bool newConf = false;
+
 typedef struct {
   uint8_t bandwidth_index;
   uint8_t spreadingFactor;
@@ -26,8 +28,8 @@ double bandwidth_kHz[10] = {7.8E3, 10.4E3, 15.6E3, 20.8E3, 31.25E3,
 
 LoRaConfig_t thisNodeConf   = { 6, 10, 5, 2};
 LoRaConfig_t remoteNodeConf = { 0,  0, 0, 0};
-int remoteRSSI = 0;
-float remoteSNR = 0;
+int rssi = 0;
+float snr = 0;
 
 void setup ()
 {
@@ -65,11 +67,31 @@ void loop ()
     pair();
   }
 
+
+  send_config();
+
   // Paired
   while (true)
   {
     // Send pings and wait
-    ping();
+    newConf = false;
+    while(!ping())
+    {
+      serialLog("Retrying ping.");
+    }
+
+    if (newConf)
+    {
+      send_config();
+      if (check_ack() == -1) {
+        serialLog("Timeout in ping");
+        continue;
+      }
+
+      serialLog("Changing local conf");
+      change_config();
+    }
+
     delay(10000);
   }
 }
@@ -150,14 +172,46 @@ not_ack:
   while (LoRa.available()) LoRa.read();
 }
 
-void ping ()
+int ping ()
 {
   serialLog("Sending ping.");
   sendMessage((uint8_t*) "ping", 4);
 
   if (check_ack() == -1) {
     serialLog("Timeout in ping");
+    return -1;
   }
+
+  SerialUSB.print("RSSI: ");
+  SerialUSB.println(rssi = LoRa.packetRssi());
+  SerialUSB.print("SNR: ");
+  SerialUSB.println(snr = LoRa.packetSnr());
+
+  if (rssi < -90 && thisNodeConf.txPower < 10) {
+    thisNodeConf.txPower += 1;
+  }
+  return 0;
+}
+
+void send_config ()
+{
+  uint8_t payload[50] = "conf";
+  uint8_t payloadLength = 4;
+
+  payload[payloadLength]    = (thisNodeConf.bandwidth_index << 4);
+  payload[payloadLength++] |= ((thisNodeConf.spreadingFactor - 6) << 1);
+  payload[payloadLength]    = ((thisNodeConf.codingRate - 5) << 6);
+  payload[payloadLength++] |= ((thisNodeConf.txPower - 2) << 1);
+
+  sendMessage(payload, payloadLength);
+}
+
+void change_config ()
+{
+  LoRa.setSignalBandwidth(long(bandwidth_kHz[thisNodeConf.bandwidth_index]));
+  LoRa.setSpreadingFactor(thisNodeConf.spreadingFactor);
+  LoRa.setCodingRate4(thisNodeConf.codingRate);
+  LoRa.setTxPower(thisNodeConf.txPower, PA_OUTPUT_PA_BOOST_PIN);
 }
 
 unsigned long millis_ellapsed (unsigned long ts)
