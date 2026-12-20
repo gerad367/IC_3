@@ -3,7 +3,7 @@
 #include <Arduino_PMIC.h>
 
 #define LOG
-#define PAIR_TIMEOUT_MS 1000
+#define PAIR_TIMEOUT_MS 600000
 
 const uint8_t localAddress = 0x33;
 const uint8_t remoteAddress = 0xCF;
@@ -72,6 +72,7 @@ void loop ()
       delay(100);
     }
 
+    serialLog("sending ack");
     sendMessage((uint8_t*) "ack", 3);
     unsigned long ts = millis();
 
@@ -82,7 +83,10 @@ void loop ()
       if (received_pair_ack_flag) break;
       delay(10);
     }
-    if (!received_pair_ack_flag) continue;
+    if (!received_pair_ack_flag) {
+      serialLog("Timeout");
+      continue;
+    }
 
     paired = true;
     break;
@@ -90,6 +94,7 @@ void loop ()
 
   while (true)
   {
+    serialLog("paireddd");
   }
 }
 
