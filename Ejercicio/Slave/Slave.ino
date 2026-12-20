@@ -13,6 +13,7 @@ volatile bool transmitting = false;
 
 volatile bool received_pair_req_flag = false;
 volatile bool received_pair_ack_flag = false;
+volatile bool received_ping = false;
 volatile bool paired = false;
 
 typedef struct {
@@ -92,9 +93,12 @@ void loop ()
     break;
   }
 
+  LoRa.onReceive(onReceive);
+  LoRa.receive();
+
   while (true)
   {
-    serialLog("paireddd");
+
   }
 }
 
