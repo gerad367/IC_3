@@ -3,7 +3,7 @@
 #include <Arduino_PMIC.h>
 
 #define LOG
-#define TIMEOUT_MS 60000
+#define TIMEOUT_MS 20000
 
 const uint8_t localAddress = 0xCF;
 const uint8_t remoteAddress = 0x33;
@@ -76,7 +76,6 @@ void loop ()
 
 void sendMessage(uint8_t* payload, uint8_t payloadLength) 
 {
-  serialLog("sending message");
   static unsigned long min_wait_time = 0;
   static unsigned long last_send_ts = 0;
   static unsigned long txStart_ts = 0;
@@ -95,8 +94,6 @@ void sendMessage(uint8_t* payload, uint8_t payloadLength)
 
   last_send_ts = millis();
   min_wait_time = millis_ellapsed(txStart_ts) * 10;
-  serialLog("Message sent");
-  SerialUSB.println(min_wait_time);
 }
 
 void pair ()

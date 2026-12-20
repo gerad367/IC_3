@@ -98,6 +98,14 @@ void loop ()
 
   while (true)
   {
+    if (received_ping) {
+      received_ping = false;
+      serialLog("sending ack");
+      sendMessage((uint8_t*) "ack", 3);
+      LoRa.receive();
+    }
+
+    delay(100);
 
   }
 }
@@ -179,6 +187,11 @@ void onReceive (int packetSize)
   if (payloadLength >= 16) goto error;
   for (int i = 0; i < payloadLength; i++) buffer[i] = LoRa.read();
   str = String(buffer);
+  if (str == "ping") {
+    serialLog("Ping received.");
+    received_ping = true;
+    return;
+  }
   SerialUSB.println(str);
   return;
 
